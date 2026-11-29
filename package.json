@@ -9,7 +9,8 @@
     "fetch": "node scripts/fetch-products.mjs",
     "test:auth": "node scripts/test-auth.mjs",
     "mock": "node scripts/generate-mock.mjs",
-    "build": "node scripts/fetch-products.mjs && astro build",
+    "build": "astro build",
+    "build:fetch": "node scripts/fetch-products.mjs && astro build",
     "build:mock": "node scripts/generate-mock.mjs && astro build",
     "preview": "astro preview",
     "astro": "astro"

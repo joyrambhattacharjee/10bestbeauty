@@ -13,7 +13,9 @@ src/config/guides.js   ──▶  scripts/fetch-products.mjs  ──▶  src/dat
 ```
 
 - Every entry in `src/config/guides.js` becomes a page at `/<slug>` plus a tile on the homepage.
-- At build time the fetch script queries Amazon for each guide and writes one JSON file per guide.
+- `npm run fetch` queries Amazon for each guide and writes one JSON file per guide into `src/data/products/`.
+- **That product data is committed to the repo**, so the deploy build (`npm run build` = `astro build`) needs **no Amazon credentials** — it just renders the committed data. This is what makes Cloudflare deploys work without secrets.
+- Refresh the data anytime with `npm run fetch` then commit, or let the **Refresh product data** GitHub Action do it on a schedule (see below).
 - Astro statically generates the homepage, every guide page, legal pages, and `sitemap-index.xml`.
 - The **live site makes zero Amazon calls** — it's pure static HTML (fast + cheap to host).
 
@@ -63,36 +65,39 @@ PRODUCTS_PER_GUIDE=40
 ## Build
 
 ```bash
-npm run build     # = fetch real products, then astro build  ->  dist/
-npm run preview   # serve the built dist/ locally
+npm run build        # astro build (uses the committed product data) -> dist/
+npm run preview      # serve the built dist/ locally
+
+npm run build:fetch  # re-fetch fresh products from Amazon, THEN build (needs .env)
+npm run build:mock   # build with placeholder data (no keys)
 ```
 
-Use `npm run build:mock` to build with placeholder data (no keys).
+To update the live data: `npm run fetch` → commit the changed `src/data/products/*.json` → push.
 
-## Deploy to Cloudflare Pages
+## Deploy to Cloudflare (Workers Builds)
 
-1. Push this repo to GitHub/GitLab.
-2. Cloudflare Dashboard → **Workers & Pages → Create → Pages →** connect your repo.
+This repo is wired for Cloudflare's Git-connected **Workers Builds** (it includes
+`wrangler.toml`, which serves `./dist` as static assets and runs the build).
+
+1. Push this repo to GitHub.
+2. Cloudflare Dashboard → **Workers & Pages → Create → Import a repository** → pick this repo.
 3. Build settings:
-   - **Build command:** `npm run build`
-   - **Build output directory:** `dist`
-4. **Settings → Environment variables:** add `AMAZON_CLIENT_ID`, `AMAZON_CLIENT_SECRET`,
-   `AMAZON_PARTNER_TAG` (and the token/search/marketplace overrides if non-US).
-5. **Custom domains:** add `10best.beauty` and follow the DNS instructions.
+   - **Build command:** *(leave empty — `wrangler.toml`'s `[build]` runs `npm run build`)*
+   - **Deploy command:** `npx wrangler deploy`
+4. **No Amazon credentials are needed in Cloudflare** — product data is committed, so
+   the build just renders it. (That's the whole point of this setup.)
+5. **Custom domains:** Worker → **Settings → Domains** → add `10best.beauty` and follow the DNS steps.
 
-### Daily rebuild (required for Amazon compliance)
+### Keeping data fresh
 
-Amazon's license forbids caching product data (especially prices) for more than
-**24 hours**. Keep data fresh by rebuilding daily:
+Prices are **not** displayed, so Amazon's 24h price-caching rule isn't triggered and a
+daily rebuild isn't required. Refresh whenever you like:
 
-1. Cloudflare Pages project → **Settings → Builds & deployments → Deploy hooks** →
-   create a hook; copy its URL.
-2. Create a scheduled trigger that calls that URL once a day. Easiest options:
-   - A small **Cloudflare Worker** with a Cron Trigger (`0 7 * * *`) that does
-     `fetch(DEPLOY_HOOK_URL, { method: 'POST' })`, or
-   - Any external cron (GitHub Actions `schedule`, cron-job.org, etc.) POSTing to the hook.
-
-Each triggered build re-runs `npm run fetch`, pulling fresh Amazon data.
+- **Manually:** `npm run fetch` locally, then commit + push. The push auto-redeploys on Cloudflare.
+- **Automatically:** the `.github/workflows/refresh-product-data.yml` Action runs daily,
+  re-fetches, and commits any changes. Enable it by adding `AMAZON_CLIENT_ID`,
+  `AMAZON_CLIENT_SECRET`, `AMAZON_PARTNER_TAG` as **GitHub Actions secrets**
+  (the Amazon credentials live in GitHub, not Cloudflare).
 
 ## Compliance notes
 
