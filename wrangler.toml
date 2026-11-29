@@ -7,5 +7,13 @@
 name = "10bestbeauty"
 compatibility_date = "2026-11-29"
 
+# Build the static site before deploying. `wrangler deploy` runs this first,
+# so Cloudflare's "Deploy command" (npx wrangler deploy) builds ./dist itself —
+# no separate dashboard "Build command" needed.
+# NOTE: `npm run build` fetches products from Amazon, so the Creators API
+# credentials must be set as BUILD variables on the Worker (see README).
+[build]
+command = "npm run build"
+
 [assets]
 directory = "./dist"
