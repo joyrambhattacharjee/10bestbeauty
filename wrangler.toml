@@ -1,0 +1,11 @@
+# Cloudflare Workers (static assets) config for 10Best.Beauty.
+# The site is fully static: `npm run build` fetches products + runs `astro build`,
+# producing ./dist, which this Worker serves directly (no server code needed).
+#
+# IMPORTANT: `name` must match the Worker you created in the Cloudflare dashboard.
+# If your Worker has a different name, change this value to match it exactly.
+name = "10bestbeauty"
+compatibility_date = "2026-11-29"
+
+[assets]
+directory = "./dist"
